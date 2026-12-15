@@ -73,7 +73,7 @@ pacstrap -K /mnt \
     grub efibootmgr nano networkmanager \
     gdm plasma firefox konsole kate
 
-genfstab -U /mnt >> /mnt/etc/ftab
+genfstab -U /mnt >> /mnt/etc/fstab
 
 arch-chroot /mnt /bin/bash <<EOF
 set -euo pipefail

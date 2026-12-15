@@ -102,7 +102,9 @@ EOF
 
 unset USER_PASS USER_PASS_CONFIRM ROOT_PASS ROOT_PASS_CONFIRM
 
-echo "======================================================"
 echo "Installation complete!"
-echo "Run: umount -R /mnt && reboot"
-echo "======================================================"
+read -rp "Unmount /mnt and reboot now? [y/N]: " REBOOT_NOW
+if [[ "$REBOOT_NOW" =~ ^[Yy]$ ]]; then
+    umount -R /mnt
+    reboot
+fi

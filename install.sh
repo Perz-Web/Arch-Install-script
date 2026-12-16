@@ -24,7 +24,7 @@ banner() {
 /_/   \_\_|  \___|_| |_| |___|_| |_|___/\__\__,_|_|_|\___|_|
 ART
     printf '%s' "$RESET"
-    printf '%*s%sBuilt by %sPerz%s\n\n' 40 "" "$DIM" "$BOLD$MAGENTA" "$RESET"
+    printf '%*s%sBuilt by %sPerz%s\n\n' 40 "" "$DIM" "$BOLD$BLUE" "$RESET"
 }
 
 step()    { STEP=$((STEP + 1)); printf '\n%s[%d/%d]%s %s%s%s\n' "$MAGENTA" "$STEP" "$TOTAL_STEPS" "$RESET" "$BOLD" "$*" "$RESET"; }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Automatic Arch Linux installer (UEFI, GPT, ext4, GRUB, KDE Plasma + GDM)
+# Automatic Arch Linux installer (UEFI, GPT, ext4, GRUB, selectable desktop(s) + login manager)
 set -Eeuo pipefail
 
 # ───────────────────────── Colors & helpers ─────────────────────────
@@ -111,6 +111,139 @@ read_password() {  # $1 = label, $2 = output variable name
 read_password "$USERNAME" USER_PASS
 read_password "root" ROOT_PASS
 
+# ───────────────────────── Desktop & login manager ─────────────────────────
+step "Select desktop environment(s) and login manager"
+
+# Add or remove desktops here: key, label, and the packages each one needs.
+DE_KEYS=(plasma gnome xfce cinnamon mate lxqt budgie i3)
+
+declare -A DE_LABEL=(
+    [plasma]="KDE Plasma"
+    [gnome]="GNOME"
+    [xfce]="XFCE"
+    [cinnamon]="Cinnamon"
+    [mate]="MATE"
+    [lxqt]="LXQt"
+    [budgie]="Budgie"
+    [i3]="i3 (tiling window manager)"
+)
+
+declare -A DE_PKGS=(
+    [plasma]="plasma konsole kate dolphin"
+    [gnome]="gnome gnome-tweaks"
+    [xfce]="xorg-server xfce4 xfce4-goodies"
+    [cinnamon]="xorg-server cinnamon nemo-fileroller gnome-terminal"
+    [mate]="xorg-server mate mate-extra"
+    [lxqt]="xorg-server lxqt"
+    [budgie]="xorg-server budgie gnome-terminal nautilus"
+    [i3]="xorg-server xorg-xinit i3-wm i3status i3lock dmenu xterm"
+)
+
+# Login managers: key order matches the menu numbers below.
+DM_KEYS=(gdm sddm lightdm lxdm)
+
+declare -A DM_LABEL=(
+    [gdm]="GDM      (GNOME's login manager)"
+    [sddm]="SDDM     (KDE's login manager)"
+    [lightdm]="LightDM  (lightweight, works with any desktop)"
+    [lxdm]="LXDM     (minimal, X11 only)"
+)
+
+declare -A DM_PKGS=(
+    [gdm]="gdm"
+    [sddm]="sddm"
+    [lightdm]="lightdm lightdm-gtk-greeter"
+    [lxdm]="lxdm"
+)
+
+echo ""
+printf '%sDesktop environments%s\n' "$BOLD" "$RESET"
+for i in "${!DE_KEYS[@]}"; do
+    printf '  %s%d)%s %s\n' "$YELLOW" "$((i + 1))" "$RESET" "${DE_LABEL[${DE_KEYS[$i]}]}"
+done
+printf '  %s0)%s %s\n' "$YELLOW" "$RESET" "None (command-line only)"
+echo ""
+
+SELECTED_DES=()
+while true; do
+    ask "Choose one or more, e.g. 1 3 (or 0 for none) [1]: "
+    read -r DE_INPUT
+    DE_INPUT="${DE_INPUT:-1}"
+    DE_INPUT="${DE_INPUT//,/ }"
+
+    SELECTED_DES=()
+    declare -A SEEN=()
+    valid=true
+    [[ -n "${DE_INPUT//[[:space:]]/}" ]] || valid=false
+
+    for n in $DE_INPUT; do
+        if [[ "$n" == "0" ]]; then
+            # "0" is only valid on its own
+            [[ "$DE_INPUT" =~ ^[[:space:]]*0[[:space:]]*$ ]] || valid=false
+        elif [[ "$n" =~ ^[0-9]+$ ]] && (( 10#$n >= 1 && 10#$n <= ${#DE_KEYS[@]} )); then
+            key="${DE_KEYS[$((10#$n - 1))]}"
+            if [[ -z "${SEEN[$key]:-}" ]]; then
+                SEEN[$key]=1
+                SELECTED_DES+=("$key")
+            fi
+        else
+            valid=false
+        fi
+    done
+    unset SEEN
+
+    if $valid; then break; fi
+    err "Invalid selection."
+done
+
+DM="none"
+DM_SERVICE=""
+DE_SUMMARY="None (command-line only)"
+
+if (( ${#SELECTED_DES[@]} > 0 )); then
+    names=()
+    for key in "${SELECTED_DES[@]}"; do names+=("${DE_LABEL[$key]}"); done
+    DE_SUMMARY="${names[0]}"
+    for name in "${names[@]:1}"; do DE_SUMMARY+=", $name"; done
+
+    # Pick a sensible default login manager based on the first desktop chosen
+    case "${SELECTED_DES[0]}" in
+        plasma) DM_DEFAULT=2 ;;   # SDDM
+        gnome)  DM_DEFAULT=1 ;;   # GDM
+        *)      DM_DEFAULT=3 ;;   # LightDM
+    esac
+    NONE_NUM=$(( ${#DM_KEYS[@]} + 1 ))
+
+    echo ""
+    printf '%sLogin manager%s\n' "$BOLD" "$RESET"
+    for i in "${!DM_KEYS[@]}"; do
+        mark=""
+        (( i + 1 == DM_DEFAULT )) && mark=" ${GREEN}(recommended)${RESET}"
+        printf '  %s%d)%s %s%s\n' "$YELLOW" "$((i + 1))" "$RESET" "${DM_LABEL[${DM_KEYS[$i]}]}" "$mark"
+    done
+    printf '  %s%d)%s %s\n' "$YELLOW" "$NONE_NUM" "$RESET" "None (log in on the console and start the desktop manually)"
+    echo ""
+
+    while true; do
+        ask "Enter choice [1-${NONE_NUM}] [${DM_DEFAULT}]: "
+        read -r DM_CHOICE
+        DM_CHOICE="${DM_CHOICE:-$DM_DEFAULT}"
+        if [[ "$DM_CHOICE" =~ ^[0-9]+$ ]] && (( 10#$DM_CHOICE >= 1 && 10#$DM_CHOICE <= NONE_NUM )); then
+            if (( 10#$DM_CHOICE == NONE_NUM )); then
+                DM="none"
+            else
+                DM="${DM_KEYS[$((10#$DM_CHOICE - 1))]}"
+                DM_SERVICE="$DM"
+            fi
+            break
+        fi
+        err "Invalid choice."
+    done
+fi
+
+if [[ "$DM" == "none" ]]; then DM_SUMMARY="None"; else DM_SUMMARY="${DM_LABEL[$DM]%% *}"; fi
+ok "Desktop(s): ${BOLD}${DE_SUMMARY}${RESET}  |  Login manager: ${BOLD}${DM_SUMMARY}${RESET}"
+
 # ───────────────────────── Confirmation ─────────────────────────
 echo ""
 printf '%s┌──────────────── Summary ────────────────┐%s\n' "$YELLOW" "$RESET"
@@ -119,6 +252,8 @@ printf '  Hostname:  %s\n' "$HOSTNAME"
 printf '  Timezone:  %s\n' "$TIMEZONE"
 printf '  Locale:    %s\n' "$LOCALE"
 printf '  User:      %s\n' "$USERNAME"
+printf '  Desktop:   %s\n' "$DE_SUMMARY"
+printf '  Login mgr: %s\n' "$DM_SUMMARY"
 printf '%s└─────────────────────────────────────────┘%s\n' "$YELLOW" "$RESET"
 echo ""
 printf '%sWARNING:%s ALL DATA on %s%s%s will be %sERASED%s.\n' "$RED" "$RESET" "$BOLD" "$DISK" "$RESET" "$RED" "$RESET"
@@ -157,8 +292,22 @@ sed -i 's/^#\?ParallelDownloads.*/ParallelDownloads = 10/' /etc/pacman.conf
 PACKAGES=(
     base linux linux-firmware sof-firmware base-devel
     grub efibootmgr nano networkmanager
-    gdm plasma firefox konsole kate
 )
+
+# Desktop environments (word splitting on the package lists is intentional)
+if (( ${#SELECTED_DES[@]} > 0 )); then
+    PACKAGES+=(firefox)
+    for key in "${SELECTED_DES[@]}"; do
+        # shellcheck disable=SC2206
+        PACKAGES+=(${DE_PKGS[$key]})
+    done
+fi
+
+# Login manager
+if [[ "$DM" != "none" ]]; then
+    # shellcheck disable=SC2206
+    PACKAGES+=(${DM_PKGS[$DM]})
+fi
 
 # Install the right CPU microcode automatically
 case "$(grep -m1 vendor_id /proc/cpuinfo | awk '{print $3}')" in
@@ -192,11 +341,13 @@ echo "%wheel ALL=(ALL:ALL) ALL" > /etc/sudoers.d/wheel
 chmod 440 /etc/sudoers.d/wheel
 
 systemctl enable NetworkManager
-systemctl enable gdm
+if [[ -n "${DM_SERVICE:-}" ]]; then
+    systemctl enable "$DM_SERVICE"
+fi
 CHROOT
 
 arch-chroot /mnt env TIMEZONE="$TIMEZONE" LOCALE="$LOCALE" HOSTNAME="$HOSTNAME" USERNAME="$USERNAME" \
-    bash /root/chroot-setup.sh
+    DM_SERVICE="$DM_SERVICE" bash /root/chroot-setup.sh
 rm -f /mnt/root/chroot-setup.sh
 
 # Passwords go in over stdin, never on a command line or in a file

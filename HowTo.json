@@ -1,6 +1,6 @@
 To install the "Install.sh" file you must run this EXACT command:
 
-curl -LO https://raw.githubusercontent.com/Perz-Web/Arch-Install-script/main/install.sh
+curl -LO https://raw.githubusercontent.com/Perz-Web/Arch-installer-script/main/install.sh
 
 To run the Installer type: bash install.sh
 
@@ -11,6 +11,6 @@ Make sure to include the capital letters.
 Alternatively use this:
 
 pacman -Sy git
-git clone https://github.com/Perz-Web/Arch-Install-script.git
-cd Arch-Install-script
+git clone https://github.com/Perz-Web/Arch-installer-script.git
+cd Arch-installer-script
 bash Install.sh

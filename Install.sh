@@ -181,7 +181,7 @@ set -euo pipefail
 ln -sf "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
 hwclock --systohc
 
-sed -i "s/^#$LOCALE/$LOCALE/" /etc/locale.gen
+sed -i -E "s/^#\s*($LOCALE)\b/\1/" /etc/locale.gen
 locale-gen
 echo "LANG=$LOCALE" > /etc/locale.conf
 

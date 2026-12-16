@@ -5,3 +5,12 @@ curl -LO https://raw.githubusercontent.com/Perz-Web/Arch-Install-script/main/ins
 To run the Installer type: bash install.sh
 
 Make sure to include the capital letters.
+
+---------------------------------------------------------------------------------------
+
+Alternatively use this:
+
+pacman -Sy git
+git clone https://github.com/Perz-Web/Arch-Install-script.git
+cd Arch-Install-script
+bash Install.sh

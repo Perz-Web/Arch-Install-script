@@ -217,9 +217,9 @@ if (( ${#SELECTED_DES[@]} > 0 )); then
 
     # Pick a sensible default login manager based on the first desktop chosen
     case "${SELECTED_DES[0]}" in
-        plasma|sway|hyprland|niri) DM_DEFAULT=2 ;;   # SDDM (handles Wayland sessions)
+        plasma|sway|hyprland|niri) DM_DEFAULT=1 ;;   # SDDM (handles Wayland sessions)
         gnome)                     DM_DEFAULT=1 ;;   # GDM
-        *)                         DM_DEFAULT=3 ;;   # LightDM
+        *)                         DM_DEFAULT=1 ;;   # LightDM
     esac
     NONE_NUM=$(( ${#DM_KEYS[@]} + 1 ))
 

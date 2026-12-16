@@ -1,2 +1,2 @@
 # Arch-Install-script
-This is an install script for Arch Linux
+This script is an interactive cli installer for Arch linux!
